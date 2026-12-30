@@ -1,5 +1,7 @@
 # Pipeline — Digital Solution9 Engineering Portfolio
 
+[العربية](README.ar.md) · English edition
+
 <!-- DS9-discovery -->
 **Sales CRM and pipeline management software — full-stack source code and local demo.**
 

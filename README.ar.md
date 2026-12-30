@@ -2,6 +2,10 @@
 
 # Pipeline — إدارة المبيعات
 
+
+![مخطط آلية عمل Pipeline CRM](docs/portfolio-cover.svg)
+
+
 **الحلول الرقمية 9 | هندسة تطبيقات الويب**
 
 [النسخة الإنجليزية](README.md) · [تحميل الشفرة المصدرية](https://github.com/shakaleita/Pipeline-Sales-CRM/archive/refs/heads/main.zip) · [نتائج الاختبارات](https://github.com/shakaleita/Pipeline-Sales-CRM/actions)

@@ -59,6 +59,7 @@ def create_item(d:Deal):
 def stage(item_id:int,stage:str):
     if stage not in ['Lead','Qualified','Proposal','Negotiation','Won','Lost']:raise HTTPException(422,'Invalid stage')
     with db() as c:
+        c.execute('BEGIN IMMEDIATE')
         old=c.execute('SELECT stage FROM deals WHERE id=?',(item_id,)).fetchone()
         if not old:raise HTTPException(404,'Deal not found')
         c.execute("UPDATE deals SET stage=?, probability=CASE WHEN ?='Won' THEN 100 WHEN ?='Lost' THEN 0 ELSE probability END WHERE id=?",(stage,stage,stage,item_id))
@@ -112,6 +113,33 @@ def add_deal_note(deal_id:int,payload:Note):
             raise HTTPException(404,'Deal not found')
         cur=con.execute('INSERT INTO deal_notes(deal_id,note) VALUES(?,?)',(deal_id,payload.note))
         return dict(con.execute('SELECT * FROM deal_notes WHERE id=?',(cur.lastrowid,)).fetchone())
+
+
+from typing import Literal
+StageName=Literal['Lead','Qualified','Proposal','Negotiation','Won','Lost']
+class StageChange(BaseModel):
+    id:int=Field(gt=0,strict=True)
+    expected_stage:StageName
+    stage:StageName
+class StageBatch(BaseModel):
+    changes:list[StageChange]=Field(min_length=1,max_length=100)
+
+@app.post('/api/deals/batch-stage')
+def batch_stage(payload:StageBatch):
+    if len({x.id for x in payload.changes})!=len(payload.changes):
+        raise HTTPException(422,'Duplicate deal ID')
+    with db() as con:
+        con.execute('BEGIN IMMEDIATE')
+        changed=0
+        for item in payload.changes:
+            old=con.execute('SELECT stage FROM deals WHERE id=?',(item.id,)).fetchone()
+            if not old or old['stage']!=item.expected_stage:
+                raise HTTPException(409,'Deal missing or stage changed; refresh before retrying')
+            if item.stage==item.expected_stage:continue
+            con.execute("UPDATE deals SET stage=?,probability=CASE WHEN ?='Won' THEN 100 WHEN ?='Lost' THEN 0 ELSE probability END WHERE id=?",(item.stage,item.stage,item.stage,item.id))
+            con.execute('INSERT INTO deal_events(deal_id,previous_stage,new_stage) VALUES(?,?,?)',(item.id,item.expected_stage,item.stage))
+            changed+=1
+        return {'processed':len(payload.changes),'changed':changed}
 
 from security import install_auth
 install_auth(app,DB)

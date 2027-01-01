@@ -71,3 +71,19 @@ def test_terminal_deal_probability_follows_stage():
     deals={d['id']:d for d in client.get('/api/items').json()}
     assert deals[lost['id']]['probability']==0
     assert client.post('/api/items',json={'company':'NaN Ltd','value':'NaN'}).status_code==422
+
+
+def test_batch_stage_conflict_rolls_back_all_deals():
+    a=client.post('/api/items',json={'company':'Batch A','value':100}).json()['id']
+    b=client.post('/api/items',json={'company':'Batch B','value':200}).json()['id']
+    changes=[{'id':a,'expected_stage':'Lead','stage':'Won'},{'id':b,'expected_stage':'Lost','stage':'Qualified'}]
+    assert client.post('/api/deals/batch-stage',json={'changes':changes}).status_code==409
+    assert client.get(f'/api/deals/{a}/history').json()==[]
+    assert {x['id']:x for x in client.get('/api/items').json()}[a]['stage']=='Lead'
+    changes[1]['expected_stage']='Lead'
+    r=client.post('/api/deals/batch-stage',json={'changes':changes})
+    assert r.status_code==200 and r.json()['changed']==2
+    assert {x['id']:x for x in client.get('/api/items').json()}[a]['probability']==100
+    assert len(client.get(f'/api/deals/{a}/history').json())==1
+    assert client.post('/api/deals/batch-stage',json={'changes':changes}).status_code==409
+    assert client.post('/api/deals/batch-stage',json={'changes':[changes[0],changes[0]]}).status_code==422

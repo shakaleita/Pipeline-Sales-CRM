@@ -3,6 +3,8 @@
 
 ![Pipeline CRM — documented workflow diagram](docs/portfolio-cover.svg)
 
+![Pipeline CRM running locally with synthetic sample data](docs/screenshot.png)
+
 
 [العربية](README.ar.md) · English edition
 

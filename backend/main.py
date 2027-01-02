@@ -9,7 +9,6 @@ from pathlib import Path
 
 DB = Path(os.environ.get("APP_DB", str(Path(__file__).parent / "app.db")))
 app = FastAPI(title=APP_TITLE, version="0.3.0")
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","), allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 @contextmanager
 def db():
@@ -43,7 +42,7 @@ StageName=Literal['Lead','Qualified','Proposal','Negotiation','Won','Lost']
 class Deal(BaseModel):
     company:str
     contact:str=""
-    value:float=Field(ge=0,allow_inf_nan=False)
+    value:float=Field(ge=0,le=1_000_000_000_000,allow_inf_nan=False)  # keeps dashboard totals finite
     stage:StageName="Lead"
     owner:str=""
     probability:int=Field(default=20,ge=0,le=100)
@@ -148,3 +147,5 @@ def batch_stage(payload:StageBatch):
 
 from security import install_auth
 install_auth(app,DB)
+# Added after the auth guard so it wraps it: a browser must be able to read 401 and 429 replies.
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","), allow_credentials=True, allow_methods=["*"], allow_headers=["*"])

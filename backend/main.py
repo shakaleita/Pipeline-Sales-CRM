@@ -1,8 +1,8 @@
 APP_TITLE = 'Pipeline'
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-from typing import Any
+from pydantic import BaseModel, Field, model_validator
+from typing import Any, Literal
 import sqlite3, os
 from contextlib import contextmanager
 from pathlib import Path
@@ -39,13 +39,20 @@ def health():
 
 setup("""CREATE TABLE IF NOT EXISTS deals(id INTEGER PRIMARY KEY,company TEXT NOT NULL,contact TEXT NOT NULL DEFAULT '',value REAL NOT NULL CHECK(value>=0),stage TEXT NOT NULL DEFAULT 'Lead',owner TEXT NOT NULL DEFAULT '',probability INTEGER NOT NULL DEFAULT 20 CHECK(probability BETWEEN 0 AND 100));""")
 setup("""CREATE TABLE IF NOT EXISTS deal_events(id INTEGER PRIMARY KEY,deal_id INTEGER NOT NULL,previous_stage TEXT NOT NULL,new_stage TEXT NOT NULL,recorded_at TEXT DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(deal_id) REFERENCES deals(id))""")
+StageName=Literal['Lead','Qualified','Proposal','Negotiation','Won','Lost']
 class Deal(BaseModel):
     company:str
     contact:str=""
     value:float=Field(ge=0,allow_inf_nan=False)
-    stage:str="Lead"
+    stage:StageName="Lead"
     owner:str=""
     probability:int=Field(default=20,ge=0,le=100)
+
+    @model_validator(mode='after')
+    def closed_deal_probability(self):
+        if self.stage in ('Won','Lost'):
+            self.probability=100 if self.stage=='Won' else 0
+        return self
 @app.get('/api/items')
 def items():
     with db() as c:return rows(c.execute('SELECT * FROM deals ORDER BY id DESC'))
@@ -115,8 +122,6 @@ def add_deal_note(deal_id:int,payload:Note):
         return dict(con.execute('SELECT * FROM deal_notes WHERE id=?',(cur.lastrowid,)).fetchone())
 
 
-from typing import Literal
-StageName=Literal['Lead','Qualified','Proposal','Negotiation','Won','Lost']
 class StageChange(BaseModel):
     id:int=Field(gt=0,strict=True)
     expected_stage:StageName
